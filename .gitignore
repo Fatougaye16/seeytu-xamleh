@@ -4,3 +4,8 @@ __pycache__/
 output/
 resources_data/
 .venv/
+.env
+
+# Local databases (user accounts, chats): never commit them
+backend/data/
+*.db

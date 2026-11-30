@@ -2,10 +2,11 @@
 
 import os
 
-from langchain.chat_models import init_chat_model
+from langchain_ollama import ChatOllama
 
-# "provider:model" string, e.g. "ollama:llama3.1" — override with the LLM_MODEL env var.
-LLM_MODEL = os.getenv("LLM_MODEL", "ollama:north-mini-code-1.0")
+OLLAMA_CLOUD_URL = "https://ollama.com"
+OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434").rstrip("/")
+LLM_MODEL = os.getenv("LLM_MODEL",)
 
 SYSTEM_PROMPT = """You are a research assistant that answers questions using scientific papers.
 
@@ -17,14 +18,23 @@ Rules:
 
 _llm = None
 
-
 def get_llm():
     """Create the chat model on first use, so importing this module never contacts the LLM server."""
     global _llm
     if _llm is None:
-        _llm = init_chat_model(LLM_MODEL, temperature=0.2)
+        headers = {}
+        if OLLAMA_BASE_URL == OLLAMA_CLOUD_URL:
+            api_key = os.getenv("OLLAMA_API_KEY")
+            if not api_key:
+                raise RuntimeError("OLLAMA_API_KEY is not set; add it to backend/.env")
+            headers["Authorization"] = f"Bearer {api_key}"
+        _llm = ChatOllama(
+            model=LLM_MODEL,
+            base_url=OLLAMA_BASE_URL,
+            client_kwargs={"headers": headers},
+            temperature=0.2,
+        )
     return _llm
-
 
 def _group_by_document(chunks: list[dict]) -> list[dict]:
     """Group chunks by paper so each source gets one citation number, in retrieval order."""
@@ -47,7 +57,6 @@ def _group_by_document(chunks: list[dict]) -> list[dict]:
         sources[doc_id]["excerpts"].append(chunk["text"])
     return list(sources.values())
 
-
 def _build_context(sources: list[dict]) -> str:
     blocks = []
     for s in sources:
@@ -57,7 +66,6 @@ def _build_context(sources: list[dict]) -> str:
         excerpts = "\n...\n".join(s["excerpts"])
         blocks.append(f"{header}\n{excerpts}")
     return "\n\n---\n\n".join(blocks)
-
 
 async def generate_answer(question: str, chunks: list[dict]) -> dict:
     """
@@ -80,7 +88,6 @@ async def generate_answer(question: str, chunks: list[dict]) -> dict:
 
     return {
         "answer": response.content,
-        # `passage`: the closest excerpt used for this source, so the UI can show where a claim came from.
         "sources": [
             {**{k: v for k, v in s.items() if k != "excerpts"}, "passage": s["excerpts"][0]}
             for s in sources

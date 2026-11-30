@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from fastapi import Depends, APIRouter
 from....db.database import SessionLocal, engine, Base
 from..models.user import User as UserModel
-from ..schemas.user import UserCreate, User
+from ..schemas.user import UserCreate, UserLogin, User
 from ....db.database import get_db
 from sqlalchemy.orm import Session
 from ..services.auth_service import hashed_password, authenticate_user, create_access_token, get_current_user
@@ -25,8 +25,8 @@ def register_user(user: UserCreate, db: Session = Depends(get_db)):
     return db_user
 
 @router.post("/users/login")
-async def login_user(user: UserCreate, db: Session = Depends(get_db)):
-    db_user = authenticate_user(db, user.username, user.hashed_password)
+async def login_user(user: UserLogin, db: Session = Depends(get_db)):
+    db_user = authenticate_user(db, user.username, user.password)
     if not db_user:
         return {"error": "Invalid username or password"}
     access_token = create_access_token(data={"sub": db_user.username})

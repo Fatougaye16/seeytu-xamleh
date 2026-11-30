@@ -1,11 +1,12 @@
 from datetime import UTC,datetime, timedelta
 import datetime
+import os
 
 from backend.core.auth.models.user import User
 from pwdlib import PasswordHash
 import jwt
 
-SECRET_KEY = "set_your_secret_key_here"  # Replace with your actual secret key
+SECRET_KEY = os.getenv("SECRET_KEY")
 ALGORITHM = "HS256"
 
 def hashed_password(password: str):
@@ -29,7 +30,7 @@ def create_access_token(data: dict, expires_delta: timedelta = None):
     if expires_delta:
         expire = datetime.datetime.now(UTC) + expires_delta
     else:
-        expire = datetime.datetime.now(UTC) + timedelta(minutes=15)
+        expire = datetime.datetime.now(UTC) + timedelta(days=15)
     to_encode.update({"exp": expire})
     encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
     return encoded_jwt

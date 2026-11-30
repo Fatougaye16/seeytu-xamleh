@@ -8,6 +8,10 @@ class UserCreate(BaseModel):
     hashed_password: str
     created_at: str
 
+class UserLogin(BaseModel):
+    username: str
+    password: str
+
 class User(BaseModel):
     id: int
     first_name: str

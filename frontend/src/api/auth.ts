@@ -17,11 +17,6 @@ export interface UserOut {
   created_at: string
 }
 
-/**
- * POST /users/register.
- * The backend's UserCreate schema names the plain password `hashed_password` (it hashes it
- * server-side) and expects the client to send `created_at`.
- */
 export async function register(input: RegisterInput): Promise<UserOut> {
   try {
     return await request<UserOut>('/users/register', {
@@ -36,7 +31,6 @@ export async function register(input: RegisterInput): Promise<UserOut> {
       },
     })
   } catch (err) {
-    // A duplicate username/email currently surfaces as an unhandled DB error (500).
     if (err instanceof ApiError && err.status === 500) {
       throw new ApiError('That username or email may already be taken.', 500)
     }
@@ -44,22 +38,10 @@ export async function register(input: RegisterInput): Promise<UserOut> {
   }
 }
 
-/**
- * POST /users/login.
- * The endpoint currently validates the full UserCreate body, so the unused fields are sent
- * empty; and a wrong password comes back as 200 with {error} rather than a 401.
- */
 export async function login(username: string, password: string): Promise<string> {
   const res = await request<{ access_token?: string; error?: string }>('/users/login', {
     method: 'POST',
-    body: {
-      username,
-      hashed_password: password,
-      first_name: '',
-      last_name: '',
-      email: '',
-      created_at: '',
-    },
+    body: { username, password },
   })
   if (!res.access_token) throw new ApiError(res.error ?? 'Invalid username or password', 401)
   return res.access_token

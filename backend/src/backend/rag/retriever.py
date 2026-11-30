@@ -19,7 +19,6 @@ def retrieve_info_from_chromadb(query: str, top_k: int = 5) -> list[dict]:
         n_results=min(top_k, collection.count()),
     )
 
-    # Extract and format the results into a list of dictionaries
     retrieved_info = []
     for i in range(len(results["ids"][0])):
         info = {

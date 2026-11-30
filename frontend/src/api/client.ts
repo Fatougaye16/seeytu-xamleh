@@ -16,7 +16,6 @@ interface RequestOptions {
   signal?: AbortSignal
 }
 
-/** FastAPI errors come as {detail: string} or, for validation, {detail: [{msg, loc}]}. */
 function messageFromBody(body: unknown, status: number): string {
   if (body && typeof body === 'object' && 'detail' in body) {
     const detail = (body as { detail: unknown }).detail
@@ -63,7 +62,6 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
   }
 
   if (!response.ok) {
-    // The Vite proxy answers 502/504 itself when FastAPI is down.
     if ((response.status === 502 || response.status === 504) && !body) {
       throw new ApiError('Can’t reach the server. Is the backend running?', response.status)
     }

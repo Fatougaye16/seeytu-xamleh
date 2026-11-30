@@ -12,10 +12,8 @@ _METADATA_FIELDS = ("title", "published", "doi", "source", "content_type", "pdf_
 def clean_text(text: str) -> str:
     """Normalize extracted text without destroying non-ASCII content (accents, Greek, math)."""
     text = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f�]", " ", text)
-    # Re-join words hyphenated across line breaks ("retrie-\nval" -> "retrieval").
     text = re.sub(r"(\w)-\n(\w)", r"\1\2", text)
     return re.sub(r"\s+", " ", text).strip()
-
 
 def chunk_text(text: str, chunk_size: int = DEFAULT_CHUNK_SIZE, overlap: int = DEFAULT_OVERLAP) -> list[str]:
     """Split text into overlapping fixed-size character chunks."""
