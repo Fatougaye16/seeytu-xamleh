@@ -27,7 +27,7 @@ def client(monkeypatch):
         finally:
             db.close()
 
-    async def fake_answer(question: str, top_k: int = 5) -> dict:
+    async def fake_answer(question: str, top_k: int = 5, **_: object) -> dict:
         return {"answer": f"Answer to: {question} [1]", "sources": SOURCES}
 
     app.dependency_overrides[get_db] = override_get_db
@@ -116,7 +116,7 @@ def test_failed_answer_stores_nothing(client, monkeypatch):
     auth = signup(client, "linus")
     chat = client.post("/api/chats", json={}, headers=auth).json()
 
-    async def broken(question: str, top_k: int = 5) -> dict:
+    async def broken(question: str, top_k: int = 5, **_: object) -> dict:
         raise GenerationFailed("LLM generation failed (ollama:x): connection refused")
 
     monkeypatch.setattr(chat_endpoints, "answer_question", broken)

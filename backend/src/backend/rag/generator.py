@@ -8,7 +8,8 @@ OLLAMA_CLOUD_URL = "https://ollama.com"
 OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434").rstrip("/")
 LLM_MODEL = os.getenv("LLM_MODEL",)
 
-SYSTEM_PROMPT = """You are a research assistant that answers questions using scientific papers.
+SYSTEM_PROMPT = """You are a research assistant that answers questions using documents: scientific papers, or
+documents the user uploaded.
 
 Rules:
 - Answer ONLY from the numbered context excerpts provided. Do not use outside knowledge.
@@ -37,7 +38,7 @@ def get_llm():
     return _llm
 
 def _group_by_document(chunks: list[dict]) -> list[dict]:
-    """Group chunks by paper so each source gets one citation number, in retrieval order."""
+    """Group chunks by document so each source gets one citation number, in retrieval order."""
     sources: dict[str, dict] = {}
     for chunk in chunks:
         meta = chunk.get("metadata") or {}
@@ -52,6 +53,7 @@ def _group_by_document(chunks: list[dict]) -> list[dict]:
                 "doi": meta.get("doi"),
                 "url": meta.get("landing_page_url") or meta.get("pdf_url"),
                 "content_type": meta.get("content_type"),  # "full_text" | "abstract"
+                "source": meta.get("source"),  # "openalex" | "arxiv" | "upload"
                 "excerpts": [],
             }
         sources[doc_id]["excerpts"].append(chunk["text"])
@@ -75,7 +77,7 @@ async def generate_answer(question: str, chunks: list[dict]) -> dict:
     """
     if not chunks:
         return {
-            "answer": "I couldn't find any relevant papers to answer this question.",
+            "answer": "I couldn't find anything relevant in your sources to answer this question.",
             "sources": [],
         }
 

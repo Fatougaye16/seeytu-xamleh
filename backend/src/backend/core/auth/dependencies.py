@@ -40,3 +40,13 @@ def require_user(
     if user is None:
         raise _unauthorized("Invalid token")
     return user
+
+
+def optional_user(
+    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
+    db: Session = Depends(get_db),
+) -> User | None:
+    """Like require_user, but no header means anonymous (None). A bad or expired token is still a 401."""
+    if credentials is None:
+        return None
+    return require_user(credentials, db)

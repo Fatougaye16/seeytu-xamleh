@@ -10,6 +10,7 @@ from ...auth.models.user import User
 from ..models.chat import Conversation
 from ..schemas.chat import ChatCreate, ChatDetail, ChatSummary, ChatUpdate, ExchangeOut, MessageCreate
 from ..services import chat_service
+from ...documents.services import document_service
 
 router = APIRouter(prefix="/api/chats", tags=["chats"])
 
@@ -62,15 +63,17 @@ async def send_message(
     chat_id: str, body: MessageCreate, db: Session = Depends(get_db), user: User = Depends(require_user)
 ):
     """
-    Ask a question in a chat: the answer is generated from papers, then the question and answer are
+    Ask a question in a chat: the answer is generated from your sources, then the question and answer are
     stored together. If answering fails, nothing is stored, so the client can simply retry.
     """
     chat = _owned_chat(chat_id, db, user)
     question = body.question.strip()
+    if body.document_id is not None and document_service.get_document(db, user, body.document_id) is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found")
 
     started = time.perf_counter()
     try:
-        result = await answer_question(question, body.top_k)
+        result = await answer_question(question, body.top_k, user_id=user.id, document_id=body.document_id)
     except SearchFailed as exc:
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc)) from exc
     except GenerationFailed as exc:

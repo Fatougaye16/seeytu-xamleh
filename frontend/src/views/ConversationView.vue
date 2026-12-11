@@ -77,7 +77,12 @@ function remove() {
   <div v-else class="conversation">
     <section class="thread" aria-label="Conversation">
       <header class="thread-head">
-        <h1>{{ conversation.title }}</h1>
+        <div class="thread-title">
+          <h1>{{ conversation.title }}</h1>
+          <span v-if="conversation.document" class="thread-doc">
+            <AppIcon name="file" :size="14" /> Answering from {{ conversation.document.title }}
+          </span>
+        </div>
         <button type="button" class="btn btn-ghost btn-sm" @click="remove">
           <AppIcon name="trash" :size="15" /> Delete
         </button>
@@ -113,7 +118,7 @@ function remove() {
       <div class="sources-head">
         <h2 id="sources-heading">Sources</h2>
         <span v-if="panelMessage?.sources?.length" class="sources-count">
-          {{ panelMessage.sources.length }} {{ panelMessage.sources.length === 1 ? 'paper' : 'papers' }}
+          {{ panelMessage.sources.length }} {{ panelMessage.sources.length === 1 ? 'source' : 'sources' }}
         </span>
       </div>
 
@@ -151,6 +156,8 @@ function remove() {
   padding: 32px clamp(16px, 3vw, 48px) 0;
 }
 .thread-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 20px; border-bottom: 1px solid var(--line); }
+.thread-title { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.thread-doc { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--accent-text); overflow-wrap: anywhere; }
 .thread-head h1 { font-size: 22px; font-weight: 900; min-width: 0; overflow-wrap: anywhere; }
 
 .user-row { display: flex; justify-content: flex-end; }

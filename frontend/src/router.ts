@@ -17,6 +17,7 @@ const router = createRouter({
       children: [
         { path: '', name: 'home', component: () => import('@/views/HomeView.vue'), meta: { title: 'New chat' } },
         { path: 'chat/:id', name: 'chat', component: () => import('@/views/ConversationView.vue'), meta: { title: 'Chat' } },
+        { path: 'documents', name: 'documents', component: () => import('@/views/DocumentsView.vue'), meta: { title: 'My documents' } },
         { path: 'library', name: 'library', component: () => import('@/views/LibraryView.vue'), meta: { title: 'Library' } },
         { path: 'paths', name: 'paths', component: () => import('@/views/LearningPathsView.vue'), meta: { title: 'Learning paths' } },
       ],

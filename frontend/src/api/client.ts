@@ -12,6 +12,8 @@ interface RequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'DELETE'
   query?: Record<string, string | number | boolean | undefined>
   body?: unknown
+  /** Multipart body (file uploads). The browser sets the Content-Type with its boundary. */
+  form?: FormData
   token?: string | null
   signal?: AbortSignal
 }
@@ -45,7 +47,7 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
     response = await fetch(url, {
       method: opts.method ?? 'GET',
       headers,
-      body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
+      body: opts.form ?? (opts.body === undefined ? undefined : JSON.stringify(opts.body)),
       signal: opts.signal,
     })
   } catch (err) {

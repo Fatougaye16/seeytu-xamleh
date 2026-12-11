@@ -6,7 +6,7 @@ import httpx
 from ..websearch import services
 from ..websearch.embedding import save_to_chromadb
 from .generator import LLM_MODEL, generate_answer
-from .retriever import retrieve_info_from_chromadb
+from .retriever import retrieve_info_from_chromadb, visibility_filter
 
 RESULTS_PER_PROVIDER = 3
 
@@ -16,19 +16,29 @@ class SearchFailed(Exception):
 class GenerationFailed(Exception):
     """The LLM call failed (server down, model not pulled, ...)."""
 
-async def answer_question(question: str, top_k: int = 5) -> dict:
+async def answer_question(
+    question: str,
+    top_k: int = 5,
+    *,
+    user_id: int | None = None,
+    document_id: str | None = None,
+) -> dict:
     """
-    Retrieve chunks for `question` (fetching and embedding papers first if the store is empty),
-    then generate a cited answer. Returns {"answer": str, "sources": [...]}.
+    Retrieve chunks for `question`, then generate a cited answer. Returns {"answer": str, "sources": [...]}.
+
+    Draws on fetched papers plus the user's own uploads, or only `document_id` when given (the
+    caller must check ownership). When nothing visible is stored yet, papers are fetched and
+    embedded first; that never happens for a question about one specific document.
     """
-    chunks = await asyncio.to_thread(retrieve_info_from_chromadb, question, top_k)
-    if not chunks:
+    where = visibility_filter(user_id, document_id)
+    chunks = await asyncio.to_thread(retrieve_info_from_chromadb, question, top_k, where)
+    if not chunks and document_id is None:
         try:
             docs = await services.search_many(question, max_results=RESULTS_PER_PROVIDER)
         except httpx.HTTPError as exc:
             raise SearchFailed(f"Paper search failed: {exc}") from exc
         await asyncio.to_thread(save_to_chromadb, docs)
-        chunks = await asyncio.to_thread(retrieve_info_from_chromadb, question, top_k)
+        chunks = await asyncio.to_thread(retrieve_info_from_chromadb, question, top_k, where)
 
     try:
         return await generate_answer(question, chunks)

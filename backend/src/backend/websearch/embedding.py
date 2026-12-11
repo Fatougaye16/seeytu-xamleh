@@ -1,6 +1,6 @@
 """Turn fetched documents (from any provider) into chunks and store them in ChromaDB."""
 
-from ..rag.store import collection
+from ..rag import store
 from .chunking import chunk_document
 
 
@@ -14,7 +14,7 @@ def save_to_chromadb(documents: list[dict]) -> int:
     chunks = [chunk for doc in documents for chunk in chunk_document(doc)]
     if not chunks:
         return 0
-    collection.upsert(
+    store.collection.upsert(
         ids=[chunk["id"] for chunk in chunks],
         documents=[chunk["text"] for chunk in chunks],
         metadatas=[chunk["metadata"] for chunk in chunks],

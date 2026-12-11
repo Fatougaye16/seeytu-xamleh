@@ -85,7 +85,8 @@ function paperUrl(s: { url?: string | null; doi?: string | null }) {
             </span>
           </div>
           <div class="paper-tags">
-            <span v-if="p.source.content_type === 'full_text'" class="tag tag-full">Full text</span>
+            <span v-if="p.source.source === 'upload'" class="tag tag-done">Your document</span>
+            <span v-else-if="p.source.content_type === 'full_text'" class="tag tag-full">Full text</span>
             <span v-else-if="p.source.content_type === 'abstract'" class="tag tag-abs">Abstract only</span>
           </div>
           <div class="paper-used">

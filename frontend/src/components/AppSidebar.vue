@@ -40,6 +40,10 @@ function signOut() {
         <AppIcon name="chat" />
         <span class="nav-label">Chats</span>
       </RouterLink>
+      <RouterLink :to="{ name: 'documents' }" class="nav-item" active-class="is-active" @click="emit('navigate')">
+        <AppIcon name="file" />
+        <span class="nav-label">My documents</span>
+      </RouterLink>
       <RouterLink :to="{ name: 'paths' }" class="nav-item" active-class="is-active" @click="emit('navigate')">
         <AppIcon name="path" />
         <span class="nav-label">Learning paths</span>

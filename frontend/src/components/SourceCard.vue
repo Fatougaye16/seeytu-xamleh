@@ -14,7 +14,9 @@ const doiUrl = computed(() => {
   return doi.startsWith('http') ? doi : `https://doi.org/${doi}`
 })
 const paperUrl = computed(() => props.source.url ?? doiUrl.value)
+const isUpload = computed(() => props.source.source === 'upload')
 const content = computed(() => {
+  if (isUpload.value) return { label: 'Your document', cls: 'tag-done' }
   if (props.source.content_type === 'full_text') return { label: 'Full text', cls: 'tag-full' }
   if (props.source.content_type === 'abstract') return { label: 'Abstract only', cls: 'tag-abs' }
   return null
@@ -33,7 +35,7 @@ const panelId = computed(() => `source-${props.source.number}-details`)
     >
       <span class="badge">{{ source.number }}</span>
       <span class="source-text">
-        <span class="source-title">{{ source.title || 'Untitled paper' }}</span>
+        <span class="source-title">{{ source.title || (isUpload ? 'Untitled document' : 'Untitled paper') }}</span>
         <span v-if="meta" class="source-meta">{{ meta }}</span>
       </span>
     </button>

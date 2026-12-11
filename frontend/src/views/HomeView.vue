@@ -1,10 +1,28 @@
 <script setup lang="ts">
-import { useRouter } from 'vue-router'
+import { computed, onMounted } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import AppIcon from '@/components/AppIcon.vue'
 import ChatComposer from '@/components/ChatComposer.vue'
 import { useChatsStore } from '@/stores/chats'
+import { useDocumentsStore } from '@/stores/documents'
 
 const chats = useChatsStore()
+const docs = useDocumentsStore()
+const route = useRoute()
 const router = useRouter()
+
+/** ?doc=<id> (from "Ask about it") scopes the new chat to one uploaded document. */
+const docId = computed(() => (typeof route.query.doc === 'string' ? route.query.doc : null))
+const selectedDoc = computed(() => (docId.value ? docs.get(docId.value) ?? null : null))
+const docMissing = computed(() => !!docId.value && docs.loaded && !selectedDoc.value)
+
+onMounted(() => {
+  if (docId.value && !docs.loaded) void docs.load()
+})
+
+function clearDoc() {
+  router.replace({ name: 'home' })
+}
 
 const examples = [
   'How do retrieval-augmented models decide when to search?',
@@ -13,7 +31,9 @@ const examples = [
 ]
 
 function ask(question: string) {
-  const id = chats.start(question)
+  if (docId.value && !selectedDoc.value) return // still loading, or gone: don't silently ask everything
+  const doc = selectedDoc.value
+  const id = chats.start(question, doc ? { id: doc.id, title: doc.title } : undefined)
   router.push({ name: 'chat', params: { id } })
 }
 </script>
@@ -21,23 +41,42 @@ function ask(question: string) {
 <template>
   <div class="home">
     <div class="home-inner">
-      <div class="intro">
+      <div v-if="docId" class="intro">
+        <span class="eyebrow intro-eyebrow">Ask your document</span>
+        <h1>What do you want to understand?</h1>
+        <div v-if="selectedDoc" class="doc-chip">
+          <AppIcon name="file" :size="16" />
+          <span class="doc-chip-title" :title="selectedDoc.filename">{{ selectedDoc.title }}</span>
+          <button type="button" class="doc-chip-clear" aria-label="Stop asking about this document" @click="clearDoc">
+            <AppIcon name="close" :size="14" />
+          </button>
+        </div>
+        <p v-else-if="docMissing" class="alert alert-error" role="alert">
+          This document no longer exists.
+          <button type="button" class="btn btn-ghost btn-sm" @click="clearDoc">Ask about anything instead</button>
+        </p>
+        <p v-else-if="docs.loadError" class="alert alert-error" role="alert">{{ docs.loadError }}</p>
+        <p v-else role="status">Loading your document…</p>
+      </div>
+      <div v-else class="intro">
         <span class="eyebrow intro-eyebrow">Ask the papers</span>
         <h1>What do you want to understand?</h1>
         <p>
           We find relevant research papers, read them, and answer with every claim linked to its source.
+          Have your own PDF? <RouterLink :to="{ name: 'documents' }">Upload it</RouterLink> and ask about it.
         </p>
       </div>
 
       <ChatComposer
         label="Your question"
         size="large"
-        placeholder="e.g. How do retrieval-augmented models decide when to search?"
+        :placeholder="selectedDoc ? 'e.g. What is this document about?' : 'e.g. How do retrieval-augmented models decide when to search?'"
+        :disabled="!!docId && !selectedDoc"
         autofocus
         @submit="ask"
       />
 
-      <div class="examples">
+      <div v-if="!docId" class="examples">
         <h2 class="examples-label">Or try one of these</h2>
         <ul>
           <li v-for="q in examples" :key="q">
@@ -57,6 +96,19 @@ function ask(question: string) {
 .intro-eyebrow { color: var(--accent-text); }
 .intro h1 { font-size: clamp(30px, 3.4vw, 44px); line-height: 1.15; font-weight: 900; letter-spacing: -0.02em; text-wrap: balance; }
 .intro p { max-width: 560px; font-size: 17px; color: var(--secondary); }
+
+.doc-chip {
+  display: inline-flex; align-items: center; gap: 8px; max-width: 100%;
+  padding: 6px 6px 6px 14px; border-radius: var(--pill);
+  background: var(--tint); color: var(--accent-text); font-size: 15px; font-weight: 700;
+}
+.doc-chip-title { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text); }
+.doc-chip-clear {
+  width: 28px; height: 28px; flex: none; border: 0; border-radius: var(--pill); cursor: pointer;
+  display: flex; align-items: center; justify-content: center; background: transparent; color: var(--dim);
+}
+.doc-chip-clear:hover { background: var(--tint-strong); color: var(--text); }
+.intro .alert { align-items: center; flex-wrap: wrap; }
 
 .examples { display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .examples-label { font-size: 13px; font-weight: 400; color: var(--dim); }

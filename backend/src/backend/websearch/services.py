@@ -18,13 +18,13 @@ import asyncio
 import logging
 import os
 import re
-import threading
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from xml.etree import ElementTree as ET
 
 import httpx
-import pypdfium2 as pdfium
+
+from ..rag.pdf import extract_pdf_text
 
 logger = logging.getLogger(__name__)
 
@@ -99,31 +99,13 @@ def _new_client() -> httpx.AsyncClient:
     )
 
 
-_pdfium_lock = threading.Lock()
-
-
-def _extract_pdf_text(pdf_bytes: bytes) -> str:
-    with _pdfium_lock:
-        pdf = pdfium.PdfDocument(pdf_bytes)
-        try:
-            pages = []
-            for page in pdf:
-                textpage = page.get_textpage()
-                pages.append(textpage.get_text_bounded())
-                textpage.close()
-                page.close()
-        finally:
-            pdf.close()
-    return "\n\n".join(p.strip() for p in pages if p.strip())
-
-
 async def fetch_full_text(provider: "Provider", client: httpx.AsyncClient, pdf_url: str) -> str:
     """Download a PDF into memory and return its raw extracted text (nothing touches disk)."""
     async with provider._pdf_slots:
         response = await _get(client, pdf_url, throttle=provider.throttle)
     if not response.content.startswith(b"%PDF"):
         raise ValueError(f"not a PDF (content-type: {response.headers.get('content-type')})")
-    return await asyncio.to_thread(_extract_pdf_text, response.content)
+    return await asyncio.to_thread(extract_pdf_text, response.content)
 
 
 async def _with_content(provider: "Provider", client: httpx.AsyncClient, doc: dict) -> dict:

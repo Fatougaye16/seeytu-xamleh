@@ -2,7 +2,13 @@ import asyncio
 from enum import Enum
 
 import httpx
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy.orm import Session
+
+from backend.core.auth.dependencies import optional_user
+from backend.core.auth.models.user import User
+from backend.core.documents.services import document_service
+from backend.db.database import get_db
 
 from backend.rag.pipeline import GenerationFailed, SearchFailed, answer_question
 
@@ -37,13 +43,25 @@ async def search_papers(
         raise HTTPException(status_code=502, detail=f"{provider.value} request failed: {exc}") from exc
 
 @router.get("/ask")
-async def ask_question(question: str = Query(..., min_length=1), top_k: int = Query(5, ge=1, le=20)):
+async def ask_question(
+    question: str = Query(..., min_length=1),
+    top_k: int = Query(5, ge=1, le=20),
+    document_id: str | None = Query(None, description="Answer only from this uploaded document (requires sign-in)"),
+    db: Session = Depends(get_db),
+    user: User | None = Depends(optional_user),
+):
     """
-    Answer a question from retrieved chunks. If the vector store has nothing yet (empty, or wiped
-    by a restart), fetch papers for the question from the default providers, embed them, then retrieve.
+    Answer a question from retrieved chunks. Signed in, it draws on fetched papers plus your own
+    uploads, or only on `document_id`. If nothing visible is stored yet (and no document was named),
+    papers are fetched for the question from the default providers and embedded first.
     """
+    if document_id is not None:
+        if user is None or document_service.get_document(db, user, document_id) is None:
+            raise HTTPException(status_code=404, detail="Document not found")
     try:
-        return await answer_question(question, top_k)
+        return await answer_question(
+            question, top_k, user_id=user.id if user else None, document_id=document_id
+        )
     except SearchFailed as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     except GenerationFailed as exc:

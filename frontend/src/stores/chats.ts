@@ -32,6 +32,8 @@ export interface Conversation {
   createdAt: number
   updatedAt: number
   messages: Message[]
+  /** Set when the chat is about one uploaded document: every question is answered from it alone. */
+  document?: { id: string; title: string }
 }
 
 export interface LibraryPaper {
@@ -123,7 +125,11 @@ export const useChatsStore = defineStore('chats', () => {
     controllers.set(conv.id, controller)
     busyIds.value.add(conv.id)
     try {
-      const res = await askApi(question, controller.signal)
+      const res = await askApi(question, {
+        signal: controller.signal,
+        token: auth.token,
+        documentId: conv.document?.id,
+      })
       msg.answer = res.answer
       msg.sources = res.sources
       msg.status = 'done'
@@ -143,13 +149,14 @@ export const useChatsStore = defineStore('chats', () => {
   }
 
   /** Start a new conversation; resolves with its id as soon as it exists (the answer keeps loading). */
-  function start(question: string): string {
+  function start(question: string, document?: { id: string; title: string }): string {
     const conv: Conversation = {
       id: uid(),
       title: titleFrom(question),
       createdAt: Date.now(),
       updatedAt: Date.now(),
       messages: [],
+      ...(document ? { document: { id: document.id, title: document.title } } : {}),
     }
     conversations.value.push(conv)
     void runAsk(get(conv.id)!, question)

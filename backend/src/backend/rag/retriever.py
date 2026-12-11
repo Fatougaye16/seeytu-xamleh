@@ -1,32 +1,46 @@
-from .store import collection
+from . import store
+
+UPLOAD_SOURCE = "upload"
 
 
-def retrieve_info_from_chromadb(query: str, top_k: int = 5) -> list[dict]:
+def visibility_filter(user_id: int | None = None, document_id: str | None = None) -> dict:
     """
-    Retrieve relevant information from ChromaDB based on a query.
+    Chroma `where` clause for what a question may draw on.
 
-    Args:
-        query (str): The query string to search for.
-        top_k (int): The number of top results to return.
-    Returns:
-        list[dict]: A list of dictionaries containing the retrieved information.
+    - document_id: only that document (the caller has already checked the user owns it).
+    - user_id: every fetched paper, plus that user's own uploads.
+    - neither: fetched papers only. Uploads are never visible to other users or to anonymous calls.
     """
+    if document_id:
+        return {"document_id": document_id}
+    papers = {"source": {"$ne": UPLOAD_SOURCE}}
+    if user_id is None:
+        return papers
+    return {"$or": [papers, {"owner_id": user_id}]}
+
+
+def retrieve_info_from_chromadb(query: str, top_k: int = 5, where: dict | None = None) -> list[dict]:
+    """
+    Retrieve the chunks most similar to `query`, optionally restricted by a Chroma `where` filter.
+
+    Returns [{"id", "text", "metadata", "distance"}], most similar first (lower distance = closer).
+    """
+    collection = store.collection
     if collection.count() == 0:
         return []
 
     results = collection.query(
         query_texts=[query],
         n_results=min(top_k, collection.count()),
+        where=where,
     )
 
-    retrieved_info = []
-    for i in range(len(results["ids"][0])):
-        info = {
+    return [
+        {
             "id": results["ids"][0][i],
             "text": results["documents"][0][i],
             "metadata": results["metadatas"][0][i],
-            "distance": results["distances"][0][i],  # lower = more similar
+            "distance": results["distances"][0][i],
         }
-        retrieved_info.append(info)
-
-    return retrieved_info
+        for i in range(len(results["ids"][0]))
+    ]

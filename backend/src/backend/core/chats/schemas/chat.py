@@ -11,9 +11,10 @@ class ChatUpdate(BaseModel):
 class MessageCreate(BaseModel):
     question: str = Field(min_length=1, max_length=4000)
     top_k: int = Field(default=5, ge=1, le=20)
+    document_id: str | None = Field(default=None, description="Answer only from this uploaded document")
 
 class Source(BaseModel):
-    """A cited paper. `number` matches the [n] markers in the answer."""
+    """A cited source (paper or uploaded document). `number` matches the [n] markers in the answer."""
 
     model_config = ConfigDict(extra="allow")
 
@@ -25,6 +26,7 @@ class Source(BaseModel):
     doi: str | None = None
     url: str | None = None
     content_type: str | None = None
+    source: str | None = None
     passage: str | None = None
 
 class MessageOut(BaseModel):
