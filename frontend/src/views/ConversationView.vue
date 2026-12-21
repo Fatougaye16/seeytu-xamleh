@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import AssistantMessage from '@/components/AssistantMessage.vue'
 import ChatComposer from '@/components/ChatComposer.vue'
+import { useVoiceInput } from '@/composables/useVoiceInput'
 import SourceCard from '@/components/SourceCard.vue'
 import { useChatsStore, type AssistantMessage as AssistantMsg } from '@/stores/chats'
 
@@ -14,6 +15,14 @@ const chats = useChatsStore()
 const id = computed(() => String(route.params.id))
 const conversation = computed(() => chats.get(id.value))
 const busy = computed(() => chats.isBusy(id.value))
+
+// Spoken questions land in the box as text, so the user can fix a misheard word before asking.
+const composer = ref<InstanceType<typeof ChatComposer> | null>(null)
+const voice = useVoiceInput((text) => {
+  composer.value?.setText(text)
+  composer.value?.focus()
+})
+watch(id, voice.cancel) // switching chats drops a half-finished recording
 
 /** Which answer's sources the panel shows, and which citation is open. */
 const selection = ref<{ messageId: string; n: number | null } | null>(null)
@@ -109,7 +118,15 @@ function remove() {
           placeholder="Ask a follow-up…"
           :disabled="busy"
           disabled-hint="Wait for the current answer, or stop it."
+          ref="composer"
+          :voice="voice.supported"
+          :voice-state="voice.state.value"
+          :voice-elapsed="voice.elapsed.value"
+          :voice-error="voice.error.value"
           @submit="send"
+          @voice-start="voice.start"
+          @voice-stop="voice.stop"
+          @voice-cancel="voice.cancel"
         />
       </div>
     </section>

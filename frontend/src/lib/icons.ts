@@ -22,6 +22,7 @@ export const ICONS = {
   clock: ['circle:12,12,9', 'M12 7v5l3 2'],
   stop: ['rect:7,7,10,10,1.5'],
   file: ['M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z', 'M14 3v5h5M9 13h6M9 17h4'],
+  mic: ['rect:9,3,6,11,3', 'M5 11a7 7 0 0 0 14 0M12 18v3'],
   upload: ['M12 15V4M7 9l5-5 5 5', 'M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4'],
 } as const satisfies Record<string, readonly string[]>
 

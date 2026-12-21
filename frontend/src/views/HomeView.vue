@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import ChatComposer from '@/components/ChatComposer.vue'
+import { useVoiceInput } from '@/composables/useVoiceInput'
 import { useChatsStore } from '@/stores/chats'
 import { useDocumentsStore } from '@/stores/documents'
 
@@ -10,6 +11,13 @@ const chats = useChatsStore()
 const docs = useDocumentsStore()
 const route = useRoute()
 const router = useRouter()
+
+// Spoken questions land in the box as text, so the user can fix a misheard word before asking.
+const composer = ref<InstanceType<typeof ChatComposer> | null>(null)
+const voice = useVoiceInput((text) => {
+  composer.value?.setText(text)
+  composer.value?.focus()
+})
 
 /** ?doc=<id> (from "Ask about it") scopes the new chat to one uploaded document. */
 const docId = computed(() => (typeof route.query.doc === 'string' ? route.query.doc : null))
@@ -73,7 +81,15 @@ function ask(question: string) {
         :placeholder="selectedDoc ? 'e.g. What is this document about?' : 'e.g. How do retrieval-augmented models decide when to search?'"
         :disabled="!!docId && !selectedDoc"
         autofocus
+        ref="composer"
+        :voice="voice.supported"
+        :voice-state="voice.state.value"
+        :voice-elapsed="voice.elapsed.value"
+        :voice-error="voice.error.value"
         @submit="ask"
+        @voice-start="voice.start"
+        @voice-stop="voice.stop"
+        @voice-cancel="voice.cancel"
       />
 
       <div v-if="!docId" class="examples">

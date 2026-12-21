@@ -39,6 +39,8 @@ Depends on: [#2](#2-choose-an-llm-that-handles-wolof-well).
 - Run them through several candidates (local and Ollama Cloud) and have a Wolof speaker rate fluency and faithfulness to the source.
 - Record the results in `docs/` and set the winner as the default `LLM_MODEL` in the README.
 
+Candidates (Oolel-v0.1, Orange Wolof-Qwen3) and a ready-made eval plan (FLORES-200, AfriXNLI/AfriMMLU, our own questions) are in [DATASET_DISCOVERY.md](DATASET_DISCOVERY.md).
+
 **Done when** there's a documented, reasoned default model for Wolof.
 
 ### 3. Handle Qwen3 thinking output
