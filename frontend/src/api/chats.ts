@@ -26,7 +26,6 @@ export interface Exchange {
   chat: ChatSummary
   question: MessageOut
   answer: MessageOut
-  /** The sources had no answer: offer to look for new papers. */
   offer_search: boolean
 }
 
