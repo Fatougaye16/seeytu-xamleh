@@ -13,6 +13,12 @@ export interface Turn {
 }
 
 const GREETING = 'What would you like to know?'
+/** Said when a reply is slow, so the wait isn't silent. */
+const SLOW_REPLY_MS = 2500
+const WAITING = {
+  confirm: 'Let me look that up.',
+  offer_search: 'Okay, I’m searching for new papers. This can take a minute.',
+}
 /** After this many turns in a row without speech, stop and turn the microphone off. */
 const MAX_SILENT_TURNS = 2
 /** Lets the end of our own voice fade before listening. */
@@ -86,7 +92,8 @@ export function useVoiceConversation(onAnswer: (question: string, reply: VoiceRe
   }
 
   async function run(stream: MediaStream, analyser: AnalyserNode, signal: AbortSignal) {
-    let pendingQuestion: string | null = null
+    /** The reply still waiting for a yes or no. */
+    let pending: (VoiceReply & { action: keyof typeof WAITING }) | null = null
     let silentTurns = 0
     await say(GREETING, signal)
 
@@ -105,23 +112,26 @@ export function useVoiceConversation(onAnswer: (question: string, reply: VoiceRe
       if (!text) {
         silentTurns += 1
         if (silentTurns >= MAX_SILENT_TURNS) return await say('I’ll stop listening now.', signal)
-        await say(
-          pendingQuestion ? `I didn’t hear you. You're asking: ${pendingQuestion} Is that right?` : `I didn’t hear you. ${GREETING}`,
-          signal,
-        )
+        await say(`I didn’t hear you. ${pending?.say ?? GREETING}`, signal)
         continue
       }
       silentTurns = 0
       turns.value.push({ who: 'user', text })
 
-      const reply = await converse(text, pendingQuestion, auth.token, signal)
+      const replying = converse(text, pending, auth.token, signal)
+      if (pending) {
+        const slow = await Promise.race([replying.then(() => false), wait(SLOW_REPLY_MS).then(() => true)])
+        if (slow) await say(WAITING[pending.action], signal)
+        if (signal.aborted) return
+        phase.value = 'thinking'
+      }
+      const reply = await replying
       if (!reply?.action || !reply.say) {
         error.value = 'The server heard you, but it can’t reply yet.'
         return
       }
-      const asked = reply.question ?? pendingQuestion
-      pendingQuestion = reply.action === 'confirm' ? reply.question : null
-      if (reply.action === 'answer') onAnswer(asked ?? text, reply)
+      pending = reply.action === 'confirm' || reply.action === 'offer_search' ? { ...reply, action: reply.action } : null
+      if (reply.action === 'answer') onAnswer(reply.question ?? text, reply)
       await say(reply.say, signal)
       if (reply.action === 'end') return
     }

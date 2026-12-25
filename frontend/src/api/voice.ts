@@ -25,8 +25,9 @@ export function transcribe(audio: Blob, token: string | null, signal?: AbortSign
 }
 
 export interface VoiceReply {
-  /** confirm: is `question` right? · repeat: ask again · answer: `say` answers `question` · end: goodbye */
-  action: 'confirm' | 'repeat' | 'answer' | 'end'
+  /** confirm: is `question` right? · offer_search: look for new papers about `question`? ·
+   *  repeat: ask again · answer: `say` answers `question` · end: goodbye */
+  action: 'confirm' | 'offer_search' | 'repeat' | 'answer' | 'end'
   question: string | null
   /** What to read aloud. */
   say: string
@@ -36,19 +37,23 @@ export interface VoiceReply {
 }
 
 /**
- * Send one spoken turn. `pendingQuestion` is the question the user was just asked to confirm, if any.
- * Contract: POST /api/voice/converse, JSON `{ text, pending_question }`, responds with a VoiceReply.
+ * Send one spoken turn. `pending` is the reply still waiting for the user's yes or no, if any.
+ * Contract: POST /api/voice/converse, JSON `{ text, pending_question, offered_search }`, responds with a VoiceReply.
  * Null while the endpoint is still a stub that returns nothing.
  */
 export function converse(
   text: string,
-  pendingQuestion: string | null,
+  pending: VoiceReply | null,
   token: string | null,
   signal?: AbortSignal,
 ): Promise<VoiceReply | null> {
   return request<VoiceReply | null>('/api/voice/converse', {
     method: 'POST',
-    body: { text, pending_question: pendingQuestion },
+    body: {
+      text,
+      pending_question: pending?.question ?? null,
+      offered_search: pending?.action === 'offer_search',
+    },
     token,
     signal,
   })

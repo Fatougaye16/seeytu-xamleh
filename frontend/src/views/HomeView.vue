@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import ChatComposer from '@/components/ChatComposer.vue'
@@ -33,6 +33,7 @@ function endTalking(chatId: string | null) {
 
 /** ?doc=<id> (from "Ask about it") scopes the new chat to one uploaded document. */
 const docId = computed(() => (typeof route.query.doc === 'string' ? route.query.doc : null))
+watch(docId, () => (talking.value = false)) // so it doesn't start listening again on the way back
 const selectedDoc = computed(() => (docId.value ? docs.get(docId.value) ?? null : null))
 const docMissing = computed(() => !!docId.value && docs.loaded && !selectedDoc.value)
 

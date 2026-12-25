@@ -128,7 +128,7 @@ async def _with_content(provider: "Provider", client: httpx.AsyncClient, doc: di
 # --------------------------------------------------------------------------------------
 
 # --- OpenAlex ------------------------------------------------------------------------
-OPENALEX_API_URL = os.getenv("OPENALEX_API_URL")
+OPENALEX_API_URL = os.getenv("OPENALEX_API_URL", "https://api.openalex.org/works")
 # Optional: an API key raises your quota; an email puts you in OpenAlex's "polite pool".
 OPENALEX_API_KEY = os.getenv("OPENALEX_API_KEY")
 OPENALEX_EMAIL = os.getenv("OPENALEX_EMAIL")
