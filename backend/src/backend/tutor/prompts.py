@@ -22,11 +22,3 @@ How do solar panels work? | yeah that's it -> {"action": "yes", "question": null
 How do solar panels work? | sure, search for new ones -> {"action": "yes", "question": null}
 How do solar panels work? | no I meant wind turbines -> {"action": "confirm", "question": "How do wind turbines work?"}
 How do solar panels work? | no that's wrong -> {"action": "no", "question": null}"""
-
-FOUND_PROMPT = """Decide whether the answer gives the user real information about their question.
-- found = true: it explains or answers the question, even briefly or only partly.
-- found = false: it says the information is missing, not provided or not covered.
-
-Examples (question | answer -> result):
-How do solar panels work? | They turn sunlight into electricity using silicon cells [1]. -> {"found": true}
-How do solar panels work? | The context does not explain solar panels. It is about wind farms [1]. -> {"found": false}"""

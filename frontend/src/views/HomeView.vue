@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { ApiError } from '@/api/client'
 import AppIcon from '@/components/AppIcon.vue'
 import ChatComposer from '@/components/ChatComposer.vue'
 import VoiceConversation from '@/components/VoiceConversation.vue'
@@ -51,11 +52,17 @@ const examples = [
   'Can small language models run well on a laptop GPU?',
 ]
 
-function ask(question: string) {
+const askError = ref('')
+async function ask(question: string) {
   if (docId.value && !selectedDoc.value) return // still loading, or gone: don't silently ask everything
-  const doc = selectedDoc.value
-  const id = chats.start(question, doc ? { id: doc.id, title: doc.title } : undefined)
-  router.push({ name: 'chat', params: { id } })
+  askError.value = ''
+  try {
+    const id = await chats.start(question, selectedDoc.value?.id)
+    router.push({ name: 'chat', params: { id } })
+  } catch (err) {
+    askError.value = err instanceof ApiError ? err.message : 'Couldn’t start the chat. Try again.'
+    composer.value?.setText(question)
+  }
 }
 </script>
 
@@ -106,6 +113,8 @@ function ask(question: string) {
         @voice-stop="voice.stop"
         @voice-cancel="voice.cancel"
       />
+
+      <p v-if="askError" class="alert alert-error" role="alert">{{ askError }}</p>
 
       <div v-if="!docId && !talking && voice.supported" class="talk-start">
         <button type="button" class="btn btn-outline" @click="startTalking">

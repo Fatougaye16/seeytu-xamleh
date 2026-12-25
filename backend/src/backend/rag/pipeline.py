@@ -5,6 +5,7 @@ import httpx
 
 from ..websearch import services
 from ..websearch.embedding import save_to_chromadb
+from .found import found_answer
 from .generator import LLM_MODEL, generate_answer
 from .retriever import retrieve_info_from_chromadb, visibility_filter
 
@@ -25,7 +26,8 @@ async def answer_question(
     search_papers: bool = False,
 ) -> dict:
     """
-    Retrieve chunks for `question`, then generate a cited answer. Returns {"answer": str, "sources": [...]}.
+    Retrieve chunks for `question`, then generate a cited answer.
+    Returns {"answer": str, "sources": [...], "found": bool}; `found` is False when the sources had no answer.
 
     Draws on fetched papers plus the user's own uploads, or only `document_id` when given (the
     caller must check ownership). When nothing visible is stored yet, papers are fetched and
@@ -33,7 +35,8 @@ async def answer_question(
     fetches new papers even when some are already stored.
     """
     where = visibility_filter(user_id, document_id)
-    chunks = [] if search_papers else await asyncio.to_thread(retrieve_info_from_chromadb, question, top_k, where)
+    skip_stored = search_papers and document_id is None
+    chunks = [] if skip_stored else await asyncio.to_thread(retrieve_info_from_chromadb, question, top_k, where)
     if not chunks and document_id is None:
         try:
             docs = await services.search_many(question, max_results=RESULTS_PER_PROVIDER)
@@ -43,6 +46,7 @@ async def answer_question(
         chunks = await asyncio.to_thread(retrieve_info_from_chromadb, question, top_k, where)
 
     try:
-        return await generate_answer(question, chunks)
+        result = await generate_answer(question, chunks)
     except Exception as exc:
         raise GenerationFailed(f"LLM generation failed ({LLM_MODEL}): {exc}") from exc
+    return {**result, "found": bool(chunks) and await found_answer(question, result["answer"])}

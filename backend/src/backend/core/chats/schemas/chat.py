@@ -4,6 +4,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 class ChatCreate(BaseModel):
     title: str | None = Field(default=None, max_length=200)
+    document_id: str | None = None
 
 class ChatUpdate(BaseModel):
     title: str = Field(min_length=1, max_length=200)
@@ -12,6 +13,7 @@ class MessageCreate(BaseModel):
     question: str = Field(min_length=1, max_length=4000)
     top_k: int = Field(default=5, ge=1, le=20)
     document_id: str | None = Field(default=None, description="Answer only from this uploaded document")
+    search_papers: bool = Field(default=False, description="Fetch new papers before answering")
 
 class Source(BaseModel):
     """A cited source (paper or uploaded document). `number` matches the [n] markers in the answer."""
@@ -45,6 +47,7 @@ class ChatSummary(BaseModel):
 
     id: str
     title: str
+    document_id: str | None = None
     created_at: datetime
     updated_at: datetime
 
@@ -59,3 +62,4 @@ class ExchangeOut(BaseModel):
     chat: ChatSummary
     question: MessageOut
     answer: MessageOut
+    offer_search: bool = False

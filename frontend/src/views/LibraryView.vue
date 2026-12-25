@@ -37,7 +37,7 @@ function paperUrl(s: { url?: string | null; doi?: string | null }) {
   <div class="page">
     <header class="page-head">
       <h1>Library</h1>
-      <p>Every paper cited in your chats, in one place. It’s kept in this browser for your account.</p>
+      <p>Every paper cited in your chats, in one place.</p>
     </header>
 
     <div v-if="!chats.library.length" class="empty">

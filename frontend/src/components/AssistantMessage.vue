@@ -10,7 +10,7 @@ const props = defineProps<{
   /** Citation selected in the sources panel, if it belongs to this message. */
   activeCitation: number | null
 }>()
-const emit = defineEmits<{ cite: [n: number]; stop: []; retry: [] }>()
+const emit = defineEmits<{ cite: [n: number]; stop: []; retry: []; search: [] }>()
 
 // Elapsed timer while pending — the backend doesn't stream progress yet, so time is the honest signal.
 const now = ref(Date.now())
@@ -50,7 +50,7 @@ async function copy() {
       <div class="pending-line">
         <span class="pulse-dot" aria-hidden="true"></span>
         <span class="pending-text">
-          {{ elapsed < 8 ? 'Looking for relevant papers…' : 'Reading papers and writing the answer…' }}
+          {{ message.searchPapers || elapsed < 8 ? 'Looking for relevant papers…' : 'Reading papers and writing the answer…' }}
         </span>
         <span class="pending-time">{{ elapsed }} s</span>
       </div>
@@ -88,7 +88,7 @@ async function copy() {
     <template v-else>
       <p class="process">
         <AppIcon name="check" :size="15" :stroke-width="2.4" />
-        Answered in {{ duration }} s from {{ sources.length }} {{ sources.length === 1 ? 'paper' : 'papers' }}
+        Answered{{ message.durationMs ? ` in ${duration} s` : '' }} from {{ sources.length }} {{ sources.length === 1 ? 'paper' : 'papers' }}
       </p>
 
       <AnswerBody
@@ -98,7 +98,13 @@ async function copy() {
         @cite="(n) => emit('cite', n)"
       />
 
-      <p v-if="sources.length" class="alert alert-info">
+      <div v-if="message.offerSearch" class="alert alert-info offer">
+        <span>Your sources don’t seem to cover this. Searching for new papers can take a minute.</span>
+        <button type="button" class="btn btn-primary btn-sm" @click="emit('search')">
+          <AppIcon name="search" :size="15" /> Search for new papers
+        </button>
+      </div>
+      <p v-else-if="sources.length" class="alert alert-info">
         <AppIcon name="info" />
         <span>
           Answered only from the {{ sources.length }} {{ sources.length === 1 ? 'paper' : 'papers' }} listed under Sources.
@@ -121,6 +127,7 @@ async function copy() {
 </template>
 
 <style scoped>
+.offer { align-items: center; flex-wrap: wrap; justify-content: space-between; }
 .assistant { display: flex; flex-direction: column; gap: 16px; max-width: 720px; }
 
 .pending { display: flex; flex-direction: column; gap: 12px; }

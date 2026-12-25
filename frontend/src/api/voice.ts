@@ -31,19 +31,22 @@ export interface VoiceReply {
   question: string | null
   /** What to read aloud. */
   say: string
-  /** The answer as written, with its [n] citations. Falls back to `say`. */
-  answer?: string
+  /** The answer as written, with its [n] citations. */
+  answer?: string | null
   sources?: Source[]
+  /** The chat this answer was saved in. */
+  chat_id?: string | null
 }
 
 /**
  * Send one spoken turn. `pending` is the reply still waiting for the user's yes or no, if any.
- * Contract: POST /api/voice/converse, JSON `{ text, pending_question, offered_search }`, responds with a VoiceReply.
+ * Contract: POST /api/voice/converse, JSON `{ text, pending_question, offered_search, chat_id }`, responds with a VoiceReply.
  * Null while the endpoint is still a stub that returns nothing.
  */
 export function converse(
   text: string,
   pending: VoiceReply | null,
+  chatId: string | null,
   token: string | null,
   signal?: AbortSignal,
 ): Promise<VoiceReply | null> {
@@ -53,6 +56,7 @@ export function converse(
       text,
       pending_question: pending?.question ?? null,
       offered_search: pending?.action === 'offer_search',
+      chat_id: chatId,
     },
     token,
     signal,

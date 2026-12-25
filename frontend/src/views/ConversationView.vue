@@ -6,14 +6,22 @@ import AssistantMessage from '@/components/AssistantMessage.vue'
 import ChatComposer from '@/components/ChatComposer.vue'
 import { useVoiceInput } from '@/composables/useVoiceInput'
 import SourceCard from '@/components/SourceCard.vue'
+import { ApiError } from '@/api/client'
+import { useDocumentsStore } from '@/stores/documents'
 import { useChatsStore, type AssistantMessage as AssistantMsg } from '@/stores/chats'
 
 const route = useRoute()
 const router = useRouter()
 const chats = useChatsStore()
+const docs = useDocumentsStore()
 
 const id = computed(() => String(route.params.id))
 const conversation = computed(() => chats.get(id.value))
+const documentTitle = computed(() => {
+  const docId = conversation.value?.documentId
+  return docId ? docs.get(docId)?.title ?? 'your document' : ''
+})
+watch(documentTitle, (title) => title && !docs.loaded && void docs.load(), { immediate: true })
 const busy = computed(() => chats.isBusy(id.value))
 
 // Spoken questions land in the box as text, so the user can fix a misheard word before asking.
@@ -68,18 +76,31 @@ function send(question: string) {
   selection.value = null
 }
 
-function remove() {
+async function remove() {
   if (!conversation.value) return
   if (!window.confirm(`Delete “${conversation.value.title}”? This can’t be undone.`)) return
-  chats.remove(id.value)
+  try {
+    await chats.remove(id.value)
+  } catch (err) {
+    window.alert(err instanceof ApiError ? err.message : 'Couldn’t delete this chat. Try again.')
+    return
+  }
   router.push({ name: 'home' })
 }
 </script>
 
 <template>
-  <div v-if="!conversation" class="missing">
+  <div v-if="!conversation && !chats.loaded" class="missing">
+    <template v-if="chats.loadError">
+      <p class="alert alert-error" role="alert">{{ chats.loadError }}</p>
+      <button type="button" class="btn btn-primary" @click="chats.load">Try again</button>
+    </template>
+    <p v-else role="status">Loading your chat…</p>
+  </div>
+
+  <div v-else-if="!conversation" class="missing">
     <h1>This chat doesn’t exist</h1>
-    <p>It may have been deleted, or it was saved in a different browser.</p>
+    <p>It may have been deleted.</p>
     <RouterLink :to="{ name: 'home' }" class="btn btn-primary">Start a new chat</RouterLink>
   </div>
 
@@ -88,8 +109,8 @@ function remove() {
       <header class="thread-head">
         <div class="thread-title">
           <h1>{{ conversation.title }}</h1>
-          <span v-if="conversation.document" class="thread-doc">
-            <AppIcon name="file" :size="14" /> Answering from {{ conversation.document.title }}
+          <span v-if="documentTitle" class="thread-doc">
+            <AppIcon name="file" :size="14" /> Answering from {{ documentTitle }}
           </span>
         </div>
         <button type="button" class="btn btn-ghost btn-sm" @click="remove">
@@ -108,6 +129,7 @@ function remove() {
           @cite="(n) => selectCitation(m.id, n)"
           @stop="chats.stop(id)"
           @retry="chats.retry(id, m.id)"
+          @search="chats.searchPapers(id, m.id)"
         />
       </template>
       <div ref="threadEnd"></div>

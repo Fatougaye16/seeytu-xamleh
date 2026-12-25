@@ -22,7 +22,12 @@ def _owned_chat(chat_id: str, db: Session, user: User) -> Conversation:
     return chat
 
 
-@router.get("", response_model=list[ChatSummary])
+def _check_document(document_id: str | None, db: Session, user: User) -> None:
+    if document_id is not None and document_service.get_document(db, user, document_id) is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found")
+
+
+@router.get("", response_model=list[ChatDetail])
 def list_chats(
     limit: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0),
@@ -34,7 +39,8 @@ def list_chats(
 
 @router.post("", response_model=ChatSummary, status_code=status.HTTP_201_CREATED)
 def create_chat(body: ChatCreate, db: Session = Depends(get_db), user: User = Depends(require_user)):
-    return chat_service.create_chat(db, user, body.title)
+    _check_document(body.document_id, db, user)
+    return chat_service.create_chat(db, user, body.title, body.document_id)
 
 
 @router.get("/{chat_id}", response_model=ChatDetail)
@@ -61,12 +67,14 @@ async def send_message(
 ):
     chat = _owned_chat(chat_id, db, user)
     question = body.question.strip()
-    if body.document_id is not None and document_service.get_document(db, user, body.document_id) is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found")
+    document_id = body.document_id or chat.document_id
+    _check_document(document_id, db, user)
 
     started = time.perf_counter()
     try:
-        result = await answer_question(question, body.top_k, user_id=user.id, document_id=body.document_id)
+        result = await answer_question(
+            question, body.top_k, user_id=user.id, document_id=document_id, search_papers=body.search_papers
+        )
     except SearchFailed as exc:
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc)) from exc
     except GenerationFailed as exc:
@@ -76,4 +84,5 @@ async def send_message(
     asked, answered = chat_service.add_exchange(
         db, chat, question, result["answer"], result["sources"], duration_ms
     )
-    return {"chat": chat, "question": asked, "answer": answered}
+    offer_search = not (result["found"] or body.search_papers or document_id)
+    return {"chat": chat, "question": asked, "answer": answered, "offer_search": offer_search}

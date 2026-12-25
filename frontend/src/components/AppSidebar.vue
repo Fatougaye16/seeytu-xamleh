@@ -57,7 +57,8 @@ function signOut() {
 
     <div class="recent">
       <h2 class="eyebrow recent-heading">Recent</h2>
-      <p v-if="!chats.sorted.length" class="recent-empty">Your questions will show up here.</p>
+      <p v-if="chats.loadError" class="recent-empty" role="alert">{{ chats.loadError }}</p>
+      <p v-else-if="!chats.sorted.length" class="recent-empty">Your questions will show up here.</p>
       <ul v-else class="recent-list">
         <li v-for="c in chats.sorted.slice(0, 30)" :key="c.id">
           <RouterLink

@@ -3,7 +3,7 @@
 from datetime import UTC, datetime
 
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from ...auth.models.user import User
 from ..models.chat import Conversation, Message
@@ -20,6 +20,7 @@ def list_chats(db: Session, user: User, limit: int = 50, offset: int = 0) -> lis
     stmt = (
         select(Conversation)
         .where(Conversation.user_id == user.id)
+        .options(selectinload(Conversation.messages))
         .order_by(Conversation.updated_at.desc())
         .limit(limit)
         .offset(offset)
@@ -27,13 +28,15 @@ def list_chats(db: Session, user: User, limit: int = 50, offset: int = 0) -> lis
     return list(db.scalars(stmt))
 
 
-def get_chat(db: Session, user: User, chat_id: str) -> Conversation | None:
+def get_chat(db: Session, user: User, chat_id: str | None) -> Conversation | None:
     stmt = select(Conversation).where(Conversation.id == chat_id, Conversation.user_id == user.id)
     return db.scalars(stmt).first()
 
 
-def create_chat(db: Session, user: User, title: str | None = None) -> Conversation:
-    chat = Conversation(user_id=user.id, title=(title or "").strip() or "New chat")
+def create_chat(
+    db: Session, user: User, title: str | None = None, document_id: str | None = None
+) -> Conversation:
+    chat = Conversation(user_id=user.id, title=(title or "").strip() or "New chat", document_id=document_id)
     db.add(chat)
     db.commit()
     db.refresh(chat)
@@ -59,7 +62,7 @@ def add_exchange(
     question: str,
     answer: str,
     sources: list[dict],
-    duration_ms: int,
+    duration_ms: int | None = None,
 ) -> tuple[Message, Message]:
     """Store a question and its answer together, so a chat never holds a question without its answer."""
     next_position = (

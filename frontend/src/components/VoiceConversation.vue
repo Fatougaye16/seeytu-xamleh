@@ -10,8 +10,9 @@ const emit = defineEmits<{ close: [chatId: string | null] }>()
 const chats = useChatsStore()
 const chatId = ref<string | null>(null)
 
-const { phase, turns, error, canSpeak, active, start, stop } = useVoiceConversation((question, reply) => {
-  chatId.value = chats.addAnswered(chatId.value, question, reply.answer ?? reply.say, reply.sources ?? [])
+const { phase, turns, error, canSpeak, active, start, stop } = useVoiceConversation((id) => {
+  chatId.value = id
+  chats.refresh(id).catch(() => chats.load())
 })
 
 const LABELS = {

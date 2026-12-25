@@ -37,6 +37,11 @@ def get_llm():
         )
     return _llm
 
+async def ask_structured(schema, prompt: str, text: str):
+    """A quick, predictable call that returns a `schema` object instead of free text."""
+    llm = get_llm().model_copy(update={"reasoning": False, "temperature": 0})
+    return await llm.with_structured_output(schema).ainvoke([("system", prompt), ("human", text)])
+
 def _group_by_document(chunks: list[dict]) -> list[dict]:
     """Group chunks by document so each source gets one citation number, in retrieval order."""
     sources: dict[str, dict] = {}

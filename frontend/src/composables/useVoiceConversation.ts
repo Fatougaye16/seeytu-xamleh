@@ -30,7 +30,7 @@ const wait = (ms: number) => new Promise((resolve) => window.setTimeout(resolve,
  * A hands-free conversation: listen until the user stops talking, send it to the backend, say the reply,
  * listen again. It never listens while it is speaking, so it doesn't hear itself.
  */
-export function useVoiceConversation(onAnswer: (question: string, reply: VoiceReply) => void) {
+export function useVoiceConversation(onAnswer: (chatId: string) => void) {
   const auth = useAuthStore()
 
   const phase = ref<ConversationPhase>('idle')
@@ -94,6 +94,7 @@ export function useVoiceConversation(onAnswer: (question: string, reply: VoiceRe
   async function run(stream: MediaStream, analyser: AnalyserNode, signal: AbortSignal) {
     /** The reply still waiting for a yes or no. */
     let pending: (VoiceReply & { action: keyof typeof WAITING }) | null = null
+    let chatId: string | null = null
     let silentTurns = 0
     await say(GREETING, signal)
 
@@ -118,7 +119,7 @@ export function useVoiceConversation(onAnswer: (question: string, reply: VoiceRe
       silentTurns = 0
       turns.value.push({ who: 'user', text })
 
-      const replying = converse(text, pending, auth.token, signal)
+      const replying = converse(text, pending, chatId, auth.token, signal)
       if (pending) {
         const slow = await Promise.race([replying.then(() => false), wait(SLOW_REPLY_MS).then(() => true)])
         if (slow) await say(WAITING[pending.action], signal)
@@ -131,7 +132,10 @@ export function useVoiceConversation(onAnswer: (question: string, reply: VoiceRe
         return
       }
       pending = reply.action === 'confirm' || reply.action === 'offer_search' ? { ...reply, action: reply.action } : null
-      if (reply.action === 'answer') onAnswer(reply.question ?? text, reply)
+      if (reply.chat_id) {
+        chatId = reply.chat_id
+        onAnswer(chatId)
+      }
       await say(reply.say, signal)
       if (reply.action === 'end') return
     }

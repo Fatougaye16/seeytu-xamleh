@@ -28,7 +28,7 @@ def client(monkeypatch):
             db.close()
 
     async def fake_answer(question: str, top_k: int = 5, **_: object) -> dict:
-        return {"answer": f"Answer to: {question} [1]", "sources": SOURCES}
+        return {"answer": f"Answer to: {question} [1]", "sources": SOURCES, "found": True}
 
     app.dependency_overrides[get_db] = override_get_db
     monkeypatch.setattr(chat_endpoints, "answer_question", fake_answer)
@@ -134,3 +134,30 @@ def test_validation(client):
     chat = client.post("/api/chats", json={}, headers=auth).json()
     assert client.post(f"/api/chats/{chat['id']}/messages", json={"question": ""}, headers=auth).status_code == 422
     assert client.patch(f"/api/chats/{chat['id']}", json={"title": ""}, headers=auth).status_code == 422
+
+
+def test_list_includes_messages(client):
+    auth = signup(client, "mary")
+    chat = client.post("/api/chats", json={}, headers=auth).json()
+    client.post(f"/api/chats/{chat['id']}/messages", json={"question": "hi"}, headers=auth)
+    assert [m["content"] for m in client.get("/api/chats", headers=auth).json()[0]["messages"]][0] == "hi"
+
+
+def test_chat_about_unknown_document_is_refused(client):
+    auth = signup(client, "joan")
+    assert client.post("/api/chats", json={"document_id": "nope"}, headers=auth).status_code == 404
+
+
+def test_offers_to_search_once_when_nothing_is_found(client, monkeypatch):
+    auth = signup(client, "katherine")
+    chat = client.post("/api/chats", json={}, headers=auth).json()
+
+    async def not_found(question: str, top_k: int = 5, **_: object) -> dict:
+        return {"answer": "The sources don't cover this.", "sources": SOURCES, "found": False}
+
+    monkeypatch.setattr(chat_endpoints, "answer_question", not_found)
+    ask = lambda **body: client.post(  # noqa: E731
+        f"/api/chats/{chat['id']}/messages", json={"question": "hi", **body}, headers=auth
+    ).json()
+    assert ask()["offer_search"] is True
+    assert ask(search_papers=True)["offer_search"] is False
