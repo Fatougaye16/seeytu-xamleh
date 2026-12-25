@@ -19,7 +19,7 @@ function loadVoices(): Promise<SpeechSynthesisVoice[]> {
 
 /** One sentence at a time: some browsers cut long speech off after about 15 seconds. */
 function sentences(text: string): string[] {
-  return (text.match(/[^.!?\n]+[.!?]*/g) ?? []).map((s) => s.trim()).filter(Boolean)
+  return text.split(/(?<=[.!?])\s+|\n+/).filter((s) => /[\p{L}\p{N}]/u.test(s))
 }
 
 function speakOne(text: string, voice: SpeechSynthesisVoice, signal: AbortSignal): Promise<boolean> {

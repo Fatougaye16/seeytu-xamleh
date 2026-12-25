@@ -17,25 +17,18 @@ export interface UserOut {
   created_at: string
 }
 
-export async function register(input: RegisterInput): Promise<UserOut> {
-  try {
-    return await request<UserOut>('/users/register', {
-      method: 'POST',
-      body: {
-        first_name: input.firstName,
-        last_name: input.lastName,
-        username: input.username,
-        email: input.email,
-        hashed_password: input.password,
-        created_at: new Date().toISOString(),
-      },
-    })
-  } catch (err) {
-    if (err instanceof ApiError && err.status === 500) {
-      throw new ApiError('That username or email may already be taken.', 500)
-    }
-    throw err
-  }
+export function register(input: RegisterInput): Promise<UserOut> {
+  return request<UserOut>('/users/register', {
+    method: 'POST',
+    body: {
+      first_name: input.firstName,
+      last_name: input.lastName,
+      username: input.username,
+      email: input.email,
+      hashed_password: input.password,
+      created_at: new Date().toISOString(),
+    },
+  })
 }
 
 export async function login(username: string, password: string): Promise<string> {

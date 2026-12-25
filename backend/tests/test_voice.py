@@ -4,6 +4,7 @@ import pytest
 
 from backend.tutor import answering, tutor
 from backend.tutor.schemas import Understanding
+from backend.tutor.speech import text_to_say
 from tests.test_chats import SOURCES, client, signup  # noqa: F401  (client is a fixture)
 
 QUESTION = "How does RAG work?"
@@ -45,6 +46,7 @@ def test_question_is_confirmed_first(say):
 def test_answers_are_saved_in_one_chat(say):
     first = say("yes", pending_question=QUESTION)
     second = say("yes", pending_question="And CRAG?", chat_id=first["chat_id"])
+    assert first["say"] == "It retrieves first." and first["answer"] == "It retrieves first [1]."
     assert first["action"] == "answer" and first["chat_id"] == second["chat_id"]
 
     chat = say.client.get(f"/api/chats/{first['chat_id']}", headers=say.auth).json()
@@ -63,3 +65,16 @@ def test_offers_to_search_when_nothing_is_found(say):
 def test_no_ends_only_after_an_offer(say):
     assert say("no", pending_question=QUESTION)["action"] == "repeat"
     assert say("no", pending_question=QUESTION, offered_search=True)["action"] == "end"
+
+
+@pytest.mark.parametrize(
+    ("written", "spoken"),
+    [
+        ("RAG retrieves [1][2] and *then* writes [1, 3].", "RAG retrieves and then writes."),
+        ("## Steps\n\n- **Find** passages [1]\n* Use `top_k`", "Steps\nFind passages\nUse top_k"),
+        ("1. First, see [the paper](https://x.y/z).", "1. First, see the paper."),
+        ("It costs 3.5 and 2 * 3 * 4 is 24.", "It costs 3.5 and 2 * 3 * 4 is 24."),
+    ],
+)
+def test_text_to_say(written, spoken):
+    assert text_to_say(written) == spoken
