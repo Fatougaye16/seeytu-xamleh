@@ -29,19 +29,16 @@ def list_chats(
     db: Session = Depends(get_db),
     user: User = Depends(require_user),
 ):
-    """Your chats, most recently active first."""
     return chat_service.list_chats(db, user, limit, offset)
 
 
 @router.post("", response_model=ChatSummary, status_code=status.HTTP_201_CREATED)
 def create_chat(body: ChatCreate, db: Session = Depends(get_db), user: User = Depends(require_user)):
-    """Create an empty chat. Without a title, it takes the first question as its title."""
     return chat_service.create_chat(db, user, body.title)
 
 
 @router.get("/{chat_id}", response_model=ChatDetail)
 def get_chat(chat_id: str, db: Session = Depends(get_db), user: User = Depends(require_user)):
-    """One chat with all its messages, oldest first."""
     return _owned_chat(chat_id, db, user)
 
 
@@ -62,10 +59,6 @@ def delete_chat(chat_id: str, db: Session = Depends(get_db), user: User = Depend
 async def send_message(
     chat_id: str, body: MessageCreate, db: Session = Depends(get_db), user: User = Depends(require_user)
 ):
-    """
-    Ask a question in a chat: the answer is generated from your sources, then the question and answer are
-    stored together. If answering fails, nothing is stored, so the client can simply retry.
-    """
     chat = _owned_chat(chat_id, db, user)
     question = body.question.strip()
     if body.document_id is not None and document_service.get_document(db, user, body.document_id) is None:

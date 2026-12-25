@@ -17,11 +17,11 @@ export const voiceSupported =
   !!navigator.mediaDevices?.getUserMedia &&
   typeof window.MediaRecorder !== 'undefined'
 
-function pickMimeType(): string | undefined {
+export function pickMimeType(): string | undefined {
   return PREFERRED_TYPES.find((t) => MediaRecorder.isTypeSupported(t))
 }
 
-function micErrorMessage(err: unknown): string {
+export function micErrorMessage(err: unknown): string {
   const name = err instanceof DOMException ? err.name : ''
   if (name === 'NotAllowedError' || name === 'SecurityError') {
     return 'Microphone access is blocked. Allow it in your browser’s site settings to ask by voice.'
@@ -31,7 +31,7 @@ function micErrorMessage(err: unknown): string {
   return 'Couldn’t start the microphone.'
 }
 
-function transcribeErrorMessage(err: unknown): string {
+export function voiceErrorMessage(err: unknown): string {
   if (err instanceof ApiError) {
     if (err.status === 404 || err.status === 405) return 'Voice questions aren’t available on the server yet.'
     return err.message
@@ -56,6 +56,8 @@ export function useVoiceInput(onTranscript: (text: string) => void) {
   let startedAt = 0
   let ticker: number | undefined
   let upload: AbortController | null = null
+  /** Set while the browser asks for the microphone; replaced or cleared if that request is cancelled. */
+  let asking: symbol | null = null
 
   function releaseMic() {
     window.clearInterval(ticker)
@@ -65,19 +67,30 @@ export function useVoiceInput(onTranscript: (text: string) => void) {
   }
 
   async function start() {
-    if (state.value !== 'idle') return
+    if (state.value !== 'idle' || asking) return
     error.value = ''
     if (!voiceSupported) {
       error.value = 'Your browser can’t record audio. Try a recent Chrome, Edge, Firefox or Safari.'
       return
     }
 
+    const request = Symbol()
+    asking = request
+    let granted: MediaStream
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } })
+      granted = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } })
     } catch (err) {
+      if (asking !== request) return
+      asking = null
       error.value = micErrorMessage(err)
       return
     }
+    if (asking !== request) {
+      granted.getTracks().forEach((t) => t.stop()) // cancelled, or the page was left, before permission came
+      return
+    }
+    asking = null
+    stream = granted
 
     const mimeType = pickMimeType()
     const recording = { recorder: new MediaRecorder(stream, mimeType ? { mimeType } : undefined), chunks: [] as Blob[], discard: false }
@@ -108,6 +121,7 @@ export function useVoiceInput(onTranscript: (text: string) => void) {
 
   /** Cancel: throw the recording (or the pending transcription) away. */
   function cancel() {
+    asking = null
     if (current) {
       current.discard = true
       releaseMic()
@@ -139,7 +153,7 @@ export function useVoiceInput(onTranscript: (text: string) => void) {
       else error.value = 'Didn’t catch that. Try again, a little closer to the mic.'
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return // cancelled
-      error.value = transcribeErrorMessage(err)
+      error.value = voiceErrorMessage(err)
     } finally {
       upload = null
       if (state.value === 'processing') state.value = 'idle'

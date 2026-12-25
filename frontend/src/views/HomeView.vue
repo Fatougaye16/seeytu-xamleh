@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import ChatComposer from '@/components/ChatComposer.vue'
+import VoiceConversation from '@/components/VoiceConversation.vue'
 import { useVoiceInput } from '@/composables/useVoiceInput'
 import { useChatsStore } from '@/stores/chats'
 import { useDocumentsStore } from '@/stores/documents'
@@ -18,6 +19,17 @@ const voice = useVoiceInput((text) => {
   composer.value?.setText(text)
   composer.value?.focus()
 })
+
+/** Hands-free conversation, in place of the composer. */
+const talking = ref(false)
+function startTalking() {
+  voice.cancel()
+  talking.value = true
+}
+function endTalking(chatId: string | null) {
+  talking.value = false
+  if (chatId) router.push({ name: 'chat', params: { id: chatId } })
+}
 
 /** ?doc=<id> (from "Ask about it") scopes the new chat to one uploaded document. */
 const docId = computed(() => (typeof route.query.doc === 'string' ? route.query.doc : null))
@@ -75,7 +87,9 @@ function ask(question: string) {
         </p>
       </div>
 
+      <VoiceConversation v-if="talking && !docId" @close="endTalking" />
       <ChatComposer
+        v-else
         label="Your question"
         size="large"
         :placeholder="selectedDoc ? 'e.g. What is this document about?' : 'e.g. How do retrieval-augmented models decide when to search?'"
@@ -92,7 +106,14 @@ function ask(question: string) {
         @voice-cancel="voice.cancel"
       />
 
-      <div v-if="!docId" class="examples">
+      <div v-if="!docId && !talking && voice.supported" class="talk-start">
+        <button type="button" class="btn btn-outline" @click="startTalking">
+          <AppIcon name="mic" :size="18" /> Start a conversation
+        </button>
+        <span class="examples-label">Just talk. No more buttons to press.</span>
+      </div>
+
+      <div v-if="!docId && !talking" class="examples">
         <h2 class="examples-label">Or try one of these</h2>
         <ul>
           <li v-for="q in examples" :key="q">
@@ -125,6 +146,8 @@ function ask(question: string) {
 }
 .doc-chip-clear:hover { background: var(--tint-strong); color: var(--text); }
 .intro .alert { align-items: center; flex-wrap: wrap; }
+
+.talk-start { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; }
 
 .examples { display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .examples-label { font-size: 13px; font-weight: 400; color: var(--dim); }

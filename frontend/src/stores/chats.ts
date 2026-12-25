@@ -168,6 +168,23 @@ export const useChatsStore = defineStore('chats', () => {
     if (conv && !isBusy(id)) void runAsk(conv, question)
   }
 
+  /** Add a question that was already answered (by voice). Without an existing chat, starts one. Returns its id. */
+  function addAnswered(id: string | null, question: string, answer: string, sources: Source[]): string {
+    const now = Date.now()
+    let conv = id ? get(id) : undefined
+    if (!conv) {
+      const created: Conversation = { id: uid(), title: titleFrom(question), createdAt: now, updatedAt: now, messages: [] }
+      conversations.value.push(created)
+      conv = get(created.id)!
+    }
+    conv.messages.push(
+      { id: uid(), role: 'user', text: question, at: now },
+      { id: uid(), role: 'assistant', status: 'done', question, answer, sources, startedAt: now },
+    )
+    conv.updatedAt = now
+    return conv.id
+  }
+
   function retry(id: string, messageId: string) {
     const conv = get(id)
     if (!conv || isBusy(id)) return
@@ -187,5 +204,5 @@ export const useChatsStore = defineStore('chats', () => {
     conversations.value = conversations.value.filter((c) => c.id !== id)
   }
 
-  return { conversations, sorted, library, get, isBusy, start, followUp, retry, stop, remove }
+  return { conversations, sorted, library, get, isBusy, start, followUp, addAnswered, retry, stop, remove }
 })

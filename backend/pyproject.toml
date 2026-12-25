@@ -18,6 +18,8 @@ dependencies = [
     "pypdfium2>=5.15.2",
     "python-dotenv>=1.2.4",
     "sqlalchemy>=2.1.8",
+    "torch>=2.16.0",
+    "transformers>=5.27.1",
 ]
 
 [project.scripts]
